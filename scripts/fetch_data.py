@@ -153,7 +153,12 @@ class KickbaseClient:
         """Punkte aller Manager an genau diesem Spieltag (User-ID → Punkte)."""
         data = self._get_json(f"/v4/leagues/{league_id}/ranking", {"dayNumber": day})
         # 'mdp' = Matchday Points. 'sp' wären die Saisonpunkte.
-        return {str(m.get("i")): m["mdp"] for m in data.get("us") or [] if m.get("mdp") is not None}
+        manager = data.get("us") or []
+        punkte = {str(m.get("i")): m["mdp"] for m in manager if m.get("mdp") is not None}
+        if manager and not punkte:
+            # Nur Feldnamen, keine Werte – das Log ist öffentlich
+            log.info("  Spieltag %d ohne Punktefeld, vorhanden: %s", day, ", ".join(sorted(manager[0])))
+        return punkte
 
 
 # ─── Hilfsfunktionen ─────────────────────────────────────────────────────────
@@ -204,11 +209,10 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str], a
         tage = [tag for tag in beendet if tag >= ab_spieltag]
         punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
         if beendet:
-            # Kontrolle fürs Log: Liefert Kickbase überhaupt Punkte je Spieltag?
-            letzter = beendet[-1]
-            punkte = punkte_je_tag.get(letzter) or kb.get_matchday_points(league_id, letzter)
-            log.info("  Spieltag %d: Punkte ungleich 0 bei %d von %d Managern",
-                     letzter, sum(1 for p in punkte.values() if p), len(punkte))
+            # Kontrolle fürs Log: Liefert Kickbase für diese Liga Spieltagspunkte?
+            pruftag = max(beendet[-1], ab_spieltag)
+            punkte = punkte_je_tag.get(pruftag) or kb.get_matchday_points(league_id, pruftag)
+            log.info("  Spieltag %d: Punktefeld bei %d Managern vorhanden", pruftag, len(punkte))
     except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
         log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
         return None
