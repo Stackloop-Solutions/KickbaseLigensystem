@@ -143,11 +143,15 @@ class KickbaseClient:
     def get_finished_matchdays(self, competition_id: str) -> list[int]:
         """Nummern aller Spieltage, deren Spiele sämtlich beendet sind."""
         data = self._get_json(f"/v4/competitions/{competition_id}/matchdays")
-        return sorted(
+        tage = data.get("it") or []
+        beendet = sorted(
             tag["day"]
-            for tag in data.get("it") or []
+            for tag in tage
             if tag.get("it") and all(spiel.get("st") == SPIEL_BEENDET for spiel in tag["it"])
         )
+        log.info("  Spielplan: %d Spieltage, aktuell %s, beendet: %s",
+                 len(tage), data.get("day", "?"), ", ".join(map(str, beendet)) or "keine")
+        return beendet
 
     def get_matchday_points(self, league_id: str, day: int) -> dict[str, int]:
         """Punkte aller Manager an genau diesem Spieltag (User-ID → Punkte)."""
@@ -200,6 +204,11 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -
         punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
     except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
         log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
+        return None
+
+    if not beendet:
+        # Vor dem ersten Spieltag normal, sonst hat sich das API-Format geändert
+        log.warning("  Kein beendeter Spieltag im Spielplan gefunden – Siege unbekannt")
         return None
 
     siege: dict[str, int] = {}
