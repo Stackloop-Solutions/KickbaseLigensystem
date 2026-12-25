@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>SG Bega/Humfeld – Kickbase Ligen</title>
   <meta name="description" content="Die Tabellen beider Kickbase-Ligen der SG Bega/Humfeld auf einen Blick" />
   <meta name="theme-color" content="#ce111c" />
@@ -17,7 +19,9 @@
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://stackloop-solutions.github.io/KickbaseLigensystem/" />
   <link rel="icon" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -27,25 +31,26 @@
     <div class="header-inner">
       <div class="brand">
         <span class="brand-logo">
-          <img src="logo.png" alt="Wappen TuS Bega 09 und TuS Humfeld" />
+          <img src="logo.png" width="188" height="182" alt="Wappen TuS Bega 09 und TuS Humfeld" />
         </span>
-        <span class="brand-text">
+        <div class="brand-text">
           <h1>SG Bega/Humfeld</h1>
           <small>Kickbase Ligen</small>
-        </span>
+        </div>
       </div>
-      <div class="last-updated" id="lastUpdated">Lade Daten …</div>
+      <div class="last-updated" id="lastUpdated"></div>
     </div>
   </header>
 
   <!-- ── Hauptinhalt ── -->
   <main class="main-content">
-    <div id="loadingState" class="loading-state">
+    <noscript><p class="stale-hint">Zum Anzeigen der Tabellen muss JavaScript aktiviert sein.</p></noscript>
+    <div id="loadingState" class="loading-state hidden">
       <div class="spinner"></div>
       <p>Lade Tabellen …</p>
     </div>
     <div id="errorState" class="error-state hidden" role="alert">
-      <span class="error-icon">⚠️</span>
+      <span class="error-icon" aria-hidden="true">⚠️</span>
       <p id="errorMessage">Ein Fehler ist aufgetreten.</p>
       <button type="button" id="retryButton" class="retry-button">Erneut versuchen</button>
     </div>
@@ -56,7 +61,34 @@
 
     <!-- Pro Liga eine Tabelle – dynamisch befüllt -->
     <div id="leaguesGrid" class="leagues-grid hidden"></div>
+
+    <section class="fragen">
+      <h2>Häufige Fragen</h2>
+      <details>
+        <summary>Wann wird die Tabelle aktualisiert?</summary>
+        <p>Einmal pro Woche, in der Regel am Montagabend. Der letzte Stand steht oben auf der Seite.</p>
+      </details>
+      <details>
+        <summary>Was ist ein Tagessieg?</summary>
+        <p>Wer an einem Spieltag die meisten Punkte seiner Liga holt, bekommt einen Tagessieg. Bei
+          Gleichstand bekommen ihn alle Beteiligten. Gezählt wird erst, wenn alle Spiele des
+          Spieltags beendet sind.</p>
+      </details>
+      <details>
+        <summary>Wer ist rot markiert?</summary>
+        <p>Die Abstiegsplätze der 1. Liga. Haben mehrere Manager genau an der Grenze gleich viele
+          Punkte, sind alle markiert.</p>
+      </details>
+    </section>
   </main>
+
+  <footer class="app-footer">
+    <nav aria-label="Rechtliches">
+      <a href="https://stackloop.de/impressum">Impressum</a>
+      <a href="datenschutz.html">Datenschutz</a>
+    </nav>
+    <p>Private Seite der Ligen, kein Angebot von Kickbase.</p>
+  </footer>
 
   <script src="app.js"></script>
 </body>

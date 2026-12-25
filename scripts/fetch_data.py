@@ -65,9 +65,11 @@ STANDARD_WETTBEWERB = "1"
 # Wert von 'st' bei einem beendeten Spiel
 SPIEL_BEENDET = 2
 
-# Ab diesem Spieltag werden Spieltagssiege gezählt (davor wurden die Ligen
-# zurückgesetzt). Zur neuen Saison auf 1 stellen!
-SIEGE_AB_SPIELTAG = 15
+# Ab welchem Spieltag Spieltagssiege zählen. Nur für Saisons eintragen, in denen
+# nicht ab Spieltag 1 gezählt wird (2026/27 wurden die Ligen zurückgesetzt).
+SIEGE_AB_SPIELTAG = {
+    "2026/27": 15,
+}
 
 
 class KickbaseClient:
@@ -75,7 +77,6 @@ class KickbaseClient:
         self.session = requests.Session()
         self.session.headers.update(HEADERS)
         self.token = None
-        self.user_id = ""
 
     def login(self, email: str, password: str) -> None:
         """Authentifizierung gegen die Kickbase API v4."""
@@ -84,24 +85,19 @@ class KickbaseClient:
         resp = self.session.post(f"{BASE_URL}/v4/user/login", json=payload, timeout=30)
 
         if resp.status_code != 200:
-            log.error("Login fehlgeschlagen: %s – %s", resp.status_code, resp.text)
+            # Antworttext bewusst nicht loggen – das Actions-Log ist öffentlich
+            log.error("Login fehlgeschlagen: HTTP %s", resp.status_code)
             sys.exit(1)
 
         data = resp.json()
         self.token = data.get("tkn") or data.get("token") or data.get("accessToken")
-
-        user_obj = data.get("user") or data.get("u") or {}
-        if isinstance(user_obj, dict):
-            self.user_id = str(user_obj.get("id") or user_obj.get("i") or "")
-        else:
-            self.user_id = str(user_obj)
 
         if not self.token:
             log.error("Kein Token in der Antwort gefunden. Antwort-Struktur: %s", list(data.keys()))
             sys.exit(1)
 
         self.session.headers["Authorization"] = f"Bearer {self.token}"
-        log.info("Login erfolgreich. User-ID: '%s'", self.user_id)
+        log.info("Login erfolgreich.")
 
     def get_leagues(self) -> list[dict]:
         """Gibt alle Ligen zurück, in denen der User Mitglied ist."""
@@ -185,14 +181,19 @@ def _league_name(league: dict) -> str:
     return league.get("n") or league.get("name") or _league_id(league)
 
 
-def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -> dict[str, int] | None:
+def siege_ab_spieltag(heute: datetime) -> int:
+    """Startspieltag der laufenden Saison. Eine Saison beginnt am 1. Juli."""
+    start = heute.year if heute.month >= 7 else heute.year - 1
+    return SIEGE_AB_SPIELTAG.get(f"{start}/{(start + 1) % 100:02d}", 1)
+
+
+def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str], ab_spieltag: int) -> dict[str, int] | None:
     """
     Zählt die Spieltagssiege pro User-ID anhand der Punkte je Spieltag.
 
     Kickbase' eigener Zähler geht beim Zurücksetzen einer Liga verloren, deshalb
-    wird selbst gerechnet. Nur komplett beendete Spieltage ab
-    SIEGE_AB_SPIELTAG zählen; bei Punktgleichstand bekommt jeder Beteiligte
-    den Sieg.
+    wird selbst gerechnet. Nur komplett beendete Spieltage ab 'ab_spieltag'
+    zählen; bei Punktgleichstand bekommt jeder Beteiligte den Sieg.
 
     Gibt None zurück, wenn sich die Siege nicht ermitteln lassen – die Seite
     zeigt dann "–" statt einer falschen 0.
@@ -200,8 +201,14 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -
     league_id = _league_id(league)
     try:
         beendet = kb.get_finished_matchdays(str(league.get("cpi") or STANDARD_WETTBEWERB))
-        tage = [tag for tag in beendet if tag >= SIEGE_AB_SPIELTAG]
+        tage = [tag for tag in beendet if tag >= ab_spieltag]
         punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
+        if beendet:
+            # Kontrolle fürs Log: Liefert Kickbase überhaupt Punkte je Spieltag?
+            letzter = beendet[-1]
+            punkte = punkte_je_tag.get(letzter) or kb.get_matchday_points(league_id, letzter)
+            log.info("  Spieltag %d: Punkte ungleich 0 bei %d von %d Managern",
+                     letzter, sum(1 for p in punkte.values() if p), len(punkte))
     except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
         log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
         return None
@@ -225,7 +232,7 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -
                 siege[uid] = siege.get(uid, 0) + 1
 
     log.info("  Spieltagssiege: %d von %d beendeten Spieltagen ab Spieltag %d ausgewertet",
-             len(tage) - len(ohne_punkte), len(tage), SIEGE_AB_SPIELTAG)
+             len(tage) - len(ohne_punkte), len(tage), ab_spieltag)
     if ohne_punkte:
         log.warning("  Ohne Punkte (nicht gezählt): Spieltag %s", ", ".join(map(str, ohne_punkte)))
 
@@ -255,6 +262,7 @@ def main():
         log.error("Keine Ligen gefunden! Bitte KICKBASE_LEAGUE_IDS prüfen.")
         sys.exit(1)
 
+    ab_spieltag = siege_ab_spieltag(datetime.now(timezone.utc))
     result_leagues = []
 
     for league in leagues:
@@ -262,7 +270,7 @@ def main():
         league_name = _league_name(league)
 
         if not league_id:
-            log.warning("Liga ohne ID übersprungen: %s", league)
+            log.warning("Liga ohne ID übersprungen: %s", league_name)
             continue
 
         log.info("── Verarbeite Liga: '%s' (%s) ──", league_name, league_id)
@@ -282,10 +290,8 @@ def main():
         ausgeschlossen = AUSGESCHLOSSENE_MANAGER.get(league_id, set())
         if ausgeschlossen:
             vorher = len(standings)
-            entfernt = [m["name"] for m in standings if m["userId"] in ausgeschlossen]
             standings = [m for m in standings if m["userId"] not in ausgeschlossen]
-            log.info("  ⊘ %d von %d Managern ausgeschlossen: %s",
-                     vorher - len(standings), vorher, ", ".join(entfernt) or "–")
+            log.info("  ⊘ %d von %d Managern ausgeschlossen", vorher - len(standings), vorher)
 
         # Gleiche Punktzahl = gleicher Platz, danach wird übersprungen (1, 2, 2, 4)
         for i, manager in enumerate(standings):
@@ -296,7 +302,7 @@ def main():
             log.warning("Liga %s hat nach dem Ausschluss keine Manager mehr – übersprungen", league_id)
             continue
 
-        siege = spieltagssiege(kb, league, ausgeschlossen)
+        siege = spieltagssiege(kb, league, ausgeschlossen, ab_spieltag)
         for manager in standings:
             manager["matchdayWins"] = None if siege is None else siege.get(manager["userId"], 0)
 
@@ -315,7 +321,7 @@ def main():
 
     payload = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "matchdayWinsFrom": SIEGE_AB_SPIELTAG,
+        "matchdayWinsFrom": ab_spieltag,
         "leagues": result_leagues,
     }
 

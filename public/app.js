@@ -138,7 +138,7 @@ function buildLegende(absteiger, siegeAb) {
     );
   }
   if (siegeAb > 1) {
-    eintraege.push(`<span class="legende-item">Tagessiege ab Spieltag ${siegeAb}</span>`);
+    eintraege.push(`<span class="legende-item">Tagessiege ab Spieltag ${escHtml(siegeAb)}</span>`);
   }
   return `<div class="legende">${eintraege.join("")}</div>`;
 }
@@ -153,9 +153,9 @@ function buildLeagueCard(league, siegeAb) {
         const klasse = platzKlasse(m.rank, standings, absteiger);
         return `
           <tr class="row-${klasse}">
-            <td class="col-rank"><span class="rank-badge badge-${klasse}">${m.rank}</span></td>
+            <td class="col-rank"><span class="rank-badge badge-${klasse}">${escHtml(m.rank)}</span></td>
             <td class="col-name"><span class="manager-name">${escHtml(m.name)}</span><span class="team-value nur-schmal">${formatMoney(m.teamValue)}</span></td>
-            <td class="col-wins"><span class="wins-val">${m.matchdayWins ?? "–"}</span></td>
+            <td class="col-wins"><span class="wins-val">${escHtml(m.matchdayWins ?? "–")}</span></td>
             <td class="col-points"><span class="points-val">${formatPoints(m.points)}</span></td>
             <td class="col-value"><span class="team-value">${formatMoney(m.teamValue)}</span></td>
           </tr>

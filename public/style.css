@@ -61,6 +61,7 @@
   --text-muted:   #616b78;  /* mind. 4,5:1 auch auf den grauen Badges */
 
   --points:       var(--red);
+  --link:         var(--red);
   --hint-bg:      #fff4d6;
   --hint-text:    #664900;
 
@@ -89,6 +90,7 @@
     --text:         #eef1f4;
     --text-secondary: #b3bcc7;
     --text-muted:   #a3adb9;
+    --link:         #ff7a82;
     --points:       #ff7a82;  /* Vereinsrot wäre auf Dunkel zu schwach */
     --hint-bg:      #33290f;
     --hint-text:    #f2d589;
@@ -159,7 +161,8 @@ body {
   line-height: 1.2;
   min-width: 0;
 }
-.brand-text h1 {
+.brand-text h1,
+.brand-text strong {
   font-family: 'Outfit', sans-serif;
   font-size: 1.2rem;
   font-weight: 700;
@@ -187,6 +190,8 @@ body {
   white-space: nowrap;
 }
 
+.last-updated:empty { display: none; }
+
 /* ── Lade- & Fehlerzustand ── */
 .loading-state,
 .error-state {
@@ -201,6 +206,7 @@ body {
 }
 .error-icon { font-size: 2.5rem; }
 .retry-button {
+  text-decoration: none;
   font: inherit;
   font-weight: 600;
   color: #fff;
@@ -236,7 +242,7 @@ body {
 /* ── Layout ── */
 .main-content {
   max-width: 1200px;
-  margin: 36px auto 80px;
+  margin: 36px auto 48px;
   padding: 0 32px;
 }
 
@@ -433,6 +439,71 @@ body {
 .dot-platz-3 { background: linear-gradient(135deg, #d99a63, var(--bronze)); }
 .dot-platz-abstieg { background: var(--red); }
 
+/* ── Häufige Fragen ── */
+.fragen {
+  margin-top: 28px;
+  padding: 20px 24px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.fragen h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.fragen details + details { border-top: 1px solid var(--border); }
+.fragen summary {
+  padding: 13px 0;
+  font-weight: 600;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+.fragen details p {
+  padding: 0 0 15px;
+  max-width: 70ch;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ── Fußzeile & Textseiten ── */
+.app-footer {
+  padding: 0 32px 40px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.app-footer nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.app-footer a { padding: 10px 12px; }
+.app-footer a, .text-seite a { color: var(--link); text-underline-offset: 3px; }
+a.brand { color: inherit; text-decoration: none; }
+a:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.app-header a:focus-visible { outline-color: #fff; }
+.text-seite { max-width: 760px; line-height: 1.65; }
+.text-seite h1, .error-state h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.8rem;
+  color: var(--text);
+}
+.text-seite h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.15rem;
+  margin-top: 28px;
+}
+.text-seite p { margin-top: 10px; overflow-wrap: break-word; }
+.text-seite .stand { margin-top: 28px; font-size: 0.85rem; color: var(--text-muted); }
+
 /* ── Animationen ── */
 @keyframes slideInUp {
   from { opacity: 0; transform: translateY(16px); }
@@ -448,7 +519,7 @@ body {
   .header-inner { padding: 12px 18px; }
   .main-content { padding: 0 18px; margin-top: 24px; }
   .brand-logo { width: 44px; height: 44px; }
-  .brand-text h1 { font-size: 1rem; }
+  .brand-text h1, .brand-text strong { font-size: 1rem; }
   .brand-text small { font-size: 0.68rem; }
   .last-updated { font-size: 0.65rem; padding: 5px 10px; }
   .col-value { display: none; }
