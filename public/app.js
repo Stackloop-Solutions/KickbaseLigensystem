@@ -106,7 +106,7 @@ function platzKlasse(rank, anzahl, absteiger) {
   return "platz-normal";
 }
 
-function buildLegende(absteiger) {
+function buildLegende(absteiger, siegeAb) {
   const eintraege = [
     `<span class="legende-item"><span class="legende-dot dot-platz-1"></span>Platz 1</span>`,
     `<span class="legende-item"><span class="legende-dot dot-platz-2"></span>Platz 2</span>`,
@@ -118,10 +118,13 @@ function buildLegende(absteiger) {
       `${absteiger === 1 ? "Abstiegsplatz" : `Abstiegsplätze (letzte ${absteiger})`}</span>`
     );
   }
+  if (siegeAb > 1) {
+    eintraege.push(`<span class="legende-item">Tagessiege ab Spieltag ${siegeAb}</span>`);
+  }
   return `<div class="legende">${eintraege.join("")}</div>`;
 }
 
-function buildLeagueCard(league) {
+function buildLeagueCard(league, siegeAb) {
   const { titel, absteiger } = league.konfig;
   const standings = [...(league.standings || [])].sort((a, b) => (a.rank || 0) - (b.rank || 0));
   const anzahl = standings.length;
@@ -162,7 +165,7 @@ function buildLeagueCard(league) {
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>
-    ${buildLegende(absteiger)}
+    ${buildLegende(absteiger, siegeAb)}
   `;
 
   return section;
@@ -177,7 +180,7 @@ function render(data) {
   }
 
   $grid.innerHTML = "";
-  leagues.forEach((lg) => $grid.appendChild(buildLeagueCard(lg)));
+  leagues.forEach((lg) => $grid.appendChild(buildLeagueCard(lg, data.matchdayWinsFrom)));
 
   const stamp = formatDate(data.generatedAt);
   $lastUpdated.textContent = stamp ? `Stand: ${stamp}` : "";

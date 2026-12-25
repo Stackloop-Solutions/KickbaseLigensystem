@@ -233,6 +233,7 @@ body {
 
 .manager-name {
   font-family: 'Outfit', sans-serif;
+  overflow-wrap: anywhere; /* sehr lange Namen umbrechen statt Tabelle zu verbreitern */
   font-weight: 600;
   font-size: 1rem;
 }
@@ -352,7 +353,7 @@ body {
 }
 
 /* ── Responsive ── */
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
   .leagues-grid { grid-template-columns: 1fr; gap: 24px; }
 }
 

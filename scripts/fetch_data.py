@@ -65,6 +65,10 @@ STANDARD_WETTBEWERB = "1"
 # Wert von 'st' bei einem beendeten Spiel
 SPIEL_BEENDET = 2
 
+# Ab diesem Spieltag werden Spieltagssiege gezählt (davor wurden die Ligen
+# zurückgesetzt). Zur neuen Saison auf 1 stellen!
+SIEGE_AB_SPIELTAG = 15
+
 
 class KickbaseClient:
     def __init__(self):
@@ -182,15 +186,17 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -
     Zählt die Spieltagssiege pro User-ID anhand der Punkte je Spieltag.
 
     Kickbase' eigener Zähler geht beim Zurücksetzen einer Liga verloren, deshalb
-    wird selbst gerechnet. Nur komplett beendete Spieltage zählen; bei
-    Punktgleichstand bekommt jeder Beteiligte den Sieg.
+    wird selbst gerechnet. Nur komplett beendete Spieltage ab
+    SIEGE_AB_SPIELTAG zählen; bei Punktgleichstand bekommt jeder Beteiligte
+    den Sieg.
 
     Gibt None zurück, wenn sich die Siege nicht ermitteln lassen – die Seite
     zeigt dann "–" statt einer falschen 0.
     """
     league_id = _league_id(league)
     try:
-        tage = kb.get_finished_matchdays(str(league.get("cpi") or STANDARD_WETTBEWERB))
+        beendet = kb.get_finished_matchdays(str(league.get("cpi") or STANDARD_WETTBEWERB))
+        tage = [tag for tag in beendet if tag >= SIEGE_AB_SPIELTAG]
         punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
     except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
         log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
@@ -209,12 +215,15 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -
             if p == bestwert:
                 siege[uid] = siege.get(uid, 0) + 1
 
-    log.info("  Spieltagssiege: %d von %d beendeten Spieltagen ausgewertet",
-             len(tage) - len(ohne_punkte), len(tage))
+    log.info("  Spieltagssiege: %d von %d beendeten Spieltagen ab Spieltag %d ausgewertet",
+             len(tage) - len(ohne_punkte), len(tage), SIEGE_AB_SPIELTAG)
     if ohne_punkte:
         log.warning("  Ohne Punkte (nicht gezählt): Spieltag %s", ", ".join(map(str, ohne_punkte)))
 
-    return siege or None
+    # Beendete Spieltage, aber nirgends Punkte → unbekannt statt überall 0
+    if tage and not siege:
+        return None
+    return siege
 
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
@@ -295,6 +304,7 @@ def main():
 
     payload = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "matchdayWinsFrom": SIEGE_AB_SPIELTAG,
         "leagues": result_leagues,
     }
 
