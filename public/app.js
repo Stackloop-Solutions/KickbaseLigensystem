@@ -17,7 +17,7 @@ const DATA_URL = "data/leagues.json";
 // Ligen, die hier nicht aufgeführt sind, werden hinten alphabetisch
 // angehängt und haben keine Abstiegsplätze.
 const LIGEN = [
-  { id: "3648767", titel: "1. Liga", absteiger: 2 },
+  { id: "3648767", titel: "1. Liga", absteiger: 3 },
   { id: "6853982", titel: "2. Liga", absteiger: 0 },
 ];
 
@@ -68,6 +68,7 @@ function showError(msg) {
   $loading.classList.add("hidden");
   $grid.classList.add("hidden");
   $errorMsg.textContent = msg;
+  $lastUpdated.textContent = "Keine Daten";
   $error.classList.remove("hidden");
 }
 
@@ -99,10 +100,18 @@ function ligenOrdnen(leagues) {
  * Ordnet einem Platz seine Auszeichnung zu.
  * Das Podium hat Vorrang, damit ein Platz in einer sehr kleinen Liga nicht
  * gleichzeitig als Podium und als Abstiegsplatz markiert wird.
+ *
+ * Bei Punktgleichstand teilen sich Manager einen Platz (1, 2, 2, 4 …). Steht
+ * ein Gleichstand genau auf der Abstiegsgrenze, werden alle Beteiligten
+ * markiert. Haben alle gleich viele Punkte (Saisonstart), wird niemand markiert.
  */
-function platzKlasse(rank, anzahl, absteiger) {
+function platzKlasse(rank, standings, absteiger) {
+  const anzahl = standings.length;
+  const geteilt = standings.filter((m) => m.rank === rank).length;
+  if (geteilt === anzahl && anzahl > 1) return "platz-normal";
   if (rank <= PODIUM_PLAETZE) return `platz-${rank}`;
-  if (absteiger > 0 && rank > anzahl - absteiger) return "platz-abstieg";
+  const letzterPlatz = rank + geteilt - 1;
+  if (absteiger > 0 && letzterPlatz > anzahl - absteiger) return "platz-abstieg";
   return "platz-normal";
 }
 
@@ -131,7 +140,7 @@ function buildLeagueCard(league, siegeAb) {
 
   const rowsHtml = standings.length
     ? standings.map((m) => {
-        const klasse = platzKlasse(m.rank, anzahl, absteiger);
+        const klasse = platzKlasse(m.rank, standings, absteiger);
         return `
           <tr class="row-${klasse}">
             <td class="col-rank"><span class="rank-badge badge-${klasse}">${m.rank}</span></td>
@@ -175,7 +184,7 @@ function render(data) {
   const leagues = ligenOrdnen(data.leagues || []);
 
   if (!leagues.length) {
-    showError("Keine Liga-Daten gefunden. Bitte den GitHub-Actions-Workflow einmal manuell ausführen.");
+    showError("Im Moment sind keine Tabellen verfügbar. Bitte schau später noch einmal vorbei.");
     return;
   }
 
@@ -194,15 +203,27 @@ function render(data) {
 // START
 // ────────────────────────────────────────────────────────────
 
-// cache: "no-cache" → Browser fragt beim Server nach, ob es neue Daten gibt,
-// statt eine alte Tabelle aus dem Cache zu zeigen.
-fetch(DATA_URL, { cache: "no-cache" })
-  .then((res) => {
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-    return res.json();
-  })
-  .then(render)
-  .catch((err) => {
-    console.error("Fehler beim Laden der Daten:", err);
-    showError(`Daten konnten nicht geladen werden (${err.message}).`);
-  });
+function ladeDaten() {
+  $error.classList.add("hidden");
+  $loading.classList.remove("hidden");
+  $lastUpdated.textContent = "Lade Daten …";
+
+  // cache: "no-cache" → Browser fragt beim Server nach, ob es neue Daten gibt,
+  // statt eine alte Tabelle aus dem Cache zu zeigen.
+  fetch(DATA_URL, { cache: "no-cache" })
+    .then((res) => {
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      return res.json();
+    })
+    .then(render)
+    .catch((err) => {
+      // Technische Details nur in die Konsole, Besucher bekommen Klartext
+      console.error("Fehler beim Laden der Daten:", err);
+      showError(navigator.onLine
+        ? "Die Tabellen können gerade nicht geladen werden. Bitte versuche es gleich noch einmal."
+        : "Du bist offline. Bitte prüfe deine Internetverbindung.");
+    });
+}
+
+document.getElementById("retryButton").addEventListener("click", ladeDaten);
+ladeDaten();

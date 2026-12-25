@@ -7,9 +7,6 @@
   <meta name="description" content="Die Tabellen beider Kickbase-Ligen der SG Bega/Humfeld auf einen Blick" />
   <meta name="theme-color" content="#ce111c" />
   <link rel="icon" href="logo.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -36,9 +33,10 @@
       <div class="spinner"></div>
       <p>Lade Tabellen …</p>
     </div>
-    <div id="errorState" class="error-state hidden">
+    <div id="errorState" class="error-state hidden" role="alert">
       <span class="error-icon">⚠️</span>
       <p id="errorMessage">Ein Fehler ist aufgetreten.</p>
+      <button type="button" id="retryButton" class="retry-button">Erneut versuchen</button>
     </div>
 
     <!-- Pro Liga eine Tabelle – dynamisch befüllt -->

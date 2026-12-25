@@ -1,13 +1,16 @@
 name: Daten aktualisieren & auf GitHub Pages deployen
 
 on:
-  # Montags um 20:00 deutscher Zeit.
-  # GitHub-Cron läuft immer in UTC und kennt keine Sommerzeit, deshalb zwei
-  # Einträge: 18:00 UTC = 20:00 in der Sommerzeit, 19:00 UTC = 20:00 in der
-  # Winterzeit. Der Job "zeitfenster-pruefen" lässt nur den passenden durch.
+  # Ziel: Montagabend ist die Tabelle aktuell. GitHub startet geplante Läufe hier
+  # erfahrungsgemäß 4–6 Stunden zu spät, deshalb liegen die Zeiten früher und es
+  # gibt mehrere Läufe. Jeder Lauf holt einfach den neuesten Stand – ein späterer
+  # gleicht also auch einen fehlgeschlagenen aus. Zeiten in UTC, bewusst nicht zur
+  # vollen Stunde, weil GitHub dann am stärksten ausgelastet ist.
   schedule:
-    - cron: "0 18 * * 1"
-    - cron: "0 19 * * 1"
+    - cron: "23 12 * * 1"
+    - cron: "23 15 * * 1"
+    - cron: "23 18 * * 1"
+    - cron: "23 5 * * 2"
   # Manuell auslösbar über den Actions-Tab (Button "Run workflow")
   workflow_dispatch:
   # Bei jeder Änderung am Code neu bauen und deployen
@@ -25,40 +28,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Sorgt dafür, dass von den beiden Cron-Zeiten nur die passende durchkommt:
-  # der 18-UTC-Cron in der Sommerzeit, der 19-UTC-Cron in der Winterzeit.
-  # Wichtig: Geprüft wird NICHT die aktuelle Uhrzeit, denn GitHub startet
-  # geplante Läufe oft stundenlang verspätet – dann würde jeder Lauf
-  # übersprungen. Manuelle Starts und Pushes laufen immer durch.
-  zeitfenster-pruefen:
+  # GitHub schaltet Zeitpläne in öffentlichen Repos nach 60 Tagen ohne Commit ab.
+  # Das erneute Aktivieren setzt diese Frist zurück.
+  zeitplan-aktiv-halten:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    outputs:
-      ausfuehren: ${{ steps.pruefung.outputs.ausfuehren }}
+    permissions:
+      actions: write
     steps:
-      - id: pruefung
-        env:
-          EREIGNIS: ${{ github.event_name }}
-          CRON: ${{ github.event.schedule }}
-        run: |
-          if [ "$EREIGNIS" != "schedule" ]; then
-            echo "Manueller Start oder Push – wird ausgeführt."
-            echo "ausfuehren=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # +0200 = Sommerzeit, +0100 = Winterzeit
-          OFFSET=$(TZ=Europe/Berlin date +%z)
-          if [ "$OFFSET" = "+0200" ]; then PASSEND="0 18 * * 1"; else PASSEND="0 19 * * 1"; fi
-          if [ "$CRON" = "$PASSEND" ]; then
-            echo "Cron '$CRON' passt zur Berliner Zeitzone ($OFFSET) – wird ausgeführt."
-            echo "ausfuehren=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Cron '$CRON' ist der Doppel-Eintrag für $OFFSET – wird übersprungen."
-            echo "ausfuehren=false" >> "$GITHUB_OUTPUT"
-          fi
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
 
   build-and-deploy:
-    needs: zeitfenster-pruefen
-    if: needs.zeitfenster-pruefen.outputs.ausfuehren == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

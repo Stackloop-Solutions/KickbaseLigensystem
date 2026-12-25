@@ -278,8 +278,10 @@ def main():
             log.info("  ⊘ %d von %d Managern ausgeschlossen: %s",
                      vorher - len(standings), vorher, ", ".join(entfernt) or "–")
 
+        # Gleiche Punktzahl = gleicher Platz, danach wird übersprungen (1, 2, 2, 4)
         for i, manager in enumerate(standings):
-            manager["rank"] = i + 1
+            gleichstand = i > 0 and manager["points"] == standings[i - 1]["points"]
+            manager["rank"] = standings[i - 1]["rank"] if gleichstand else i + 1
 
         if not standings:
             log.warning("Liga %s hat nach dem Ausschluss keine Manager mehr – übersprungen", league_id)
