@@ -153,12 +153,17 @@ class KickbaseClient:
         """Punkte aller Manager an genau diesem Spieltag (User-ID → Punkte)."""
         data = self._get_json(f"/v4/leagues/{league_id}/ranking", {"dayNumber": day})
         # 'mdp' = Matchday Points. 'sp' wären die Saisonpunkte.
-        manager = data.get("us") or []
-        punkte = {str(m.get("i")): m["mdp"] for m in manager if m.get("mdp") is not None}
-        if manager and not punkte:
-            # Nur Feldnamen, keine Werte – das Log ist öffentlich
-            log.info("  Spieltag %d ohne Punktefeld, vorhanden: %s", day, ", ".join(sorted(manager[0])))
-        return punkte
+        return {str(m.get("i")): m["mdp"] for m in data.get("us") or [] if m.get("mdp") is not None}
+
+    def get_season_points(self, league_id: str, user_id: str) -> dict[int, int]:
+        """Punkte eines Managers je Spieltag der laufenden Saison (Spieltag → Punkte)."""
+        data = self._get_json(f"/v4/leagues/{league_id}/managers/{user_id}/performance")
+        saisons = data.get("it") or []
+        if not saisons:
+            return {}
+        # Die laufende Saison enthält den mit 'cur' markierten Spieltag, sonst die letzte
+        saison = next((s for s in saisons if any(t.get("cur") for t in s.get("it") or [])), saisons[-1])
+        return {t["day"]: t["mdp"] for t in saison.get("it") or [] if t.get("mdp") is not None}
 
 
 # ─── Hilfsfunktionen ─────────────────────────────────────────────────────────
@@ -192,7 +197,8 @@ def siege_ab_spieltag(heute: datetime) -> int:
     return SIEGE_AB_SPIELTAG.get(f"{start}/{(start + 1) % 100:02d}", 1)
 
 
-def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str], ab_spieltag: int) -> dict[str, int] | None:
+def spieltagssiege(kb: KickbaseClient, league: dict, manager_ids: list[str],
+                   ausgeschlossen: set[str], ab_spieltag: int) -> dict[str, int] | None:
     """
     Zählt die Spieltagssiege pro User-ID anhand der Punkte je Spieltag.
 
@@ -208,13 +214,25 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str], a
         beendet = kb.get_finished_matchdays(str(league.get("cpi") or STANDARD_WETTBEWERB))
         tage = [tag for tag in beendet if tag >= ab_spieltag]
         punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
-        if beendet:
-            # Kontrolle fürs Log: Liefert Kickbase für diese Liga Spieltagspunkte?
-            pruftag = max(beendet[-1], ab_spieltag)
-            punkte = punkte_je_tag.get(pruftag) or kb.get_matchday_points(league_id, pruftag)
-            log.info("  Spieltag %d: Punktefeld bei %d Managern vorhanden", pruftag, len(punkte))
+        # Die Rangliste liefert nicht für jeden Spieltag Punkte. Für fehlende Tage
+        # die Einzelstatistik der Manager als zweite Quelle nehmen.
+        fehlend = [tag for tag in tage if not any(punkte_je_tag[tag].values())]
+        if fehlend:
+            log.info("  Rangliste ohne Punkte für Spieltag %s – nutze Einzelstatistik",
+                     ", ".join(map(str, fehlend)))
+            statistik = {uid: kb.get_season_points(league_id, uid) for uid in manager_ids}
+            for tag in fehlend:
+                punkte_je_tag[tag] = {uid: p[tag] for uid, p in statistik.items() if tag in p}
+        elif not tage and manager_ids:
+            # Noch nichts zu zählen: nur kontrollieren, ob die zweite Quelle antwortet
+            tage_mit_punkten = sorted(kb.get_season_points(league_id, manager_ids[0]))
+            log.info("  Kontrolle Einzelstatistik: Punkte für Spieltage %s",
+                     ", ".join(map(str, tage_mit_punkten)) or "keine")
     except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
-        log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
+        # Fehlertext nicht loggen, er kann User-IDs enthalten
+        status = getattr(getattr(err, "response", None), "status_code", None)
+        log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s %s",
+                    league_id, type(err).__name__, status or "")
         return None
 
     if not beendet:
@@ -225,6 +243,8 @@ def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str], a
     siege: dict[str, int] = {}
     ohne_punkte = []
     for tag, punkte in punkte_je_tag.items():
+        # Admins zählen nicht. Ausgestiegene Manager bewusst schon, sonst würde
+        # nachträglich der Zweitplatzierte zum Sieger.
         punkte = {uid: p for uid, p in punkte.items() if uid not in ausgeschlossen}
         # Nur Nullen = an diesem Tag wurde nicht gespielt oder die Daten sind weg
         if not any(punkte.values()):
@@ -306,7 +326,8 @@ def main():
             log.warning("Liga %s hat nach dem Ausschluss keine Manager mehr – übersprungen", league_id)
             continue
 
-        siege = spieltagssiege(kb, league, ausgeschlossen, ab_spieltag)
+        siege = spieltagssiege(kb, league, [m["userId"] for m in standings],
+                                ausgeschlossen, ab_spieltag)
         for manager in standings:
             manager["matchdayWins"] = None if siege is None else siege.get(manager["userId"], 0)
 
