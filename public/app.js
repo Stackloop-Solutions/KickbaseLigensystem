@@ -133,12 +133,13 @@ function buildLeagueCard(league) {
           <tr class="row-${klasse}">
             <td class="col-rank"><span class="rank-badge badge-${klasse}">${m.rank}</span></td>
             <td class="col-name"><span class="manager-name">${escHtml(m.name)}</span></td>
+            <td class="col-wins"><span class="wins-val">${m.matchdayWins ?? "–"}</span></td>
             <td class="col-points"><span class="points-val">${m.points ?? "–"}</span></td>
             <td class="col-value"><span class="team-value">${formatMoney(m.teamValue)}</span></td>
           </tr>
         `;
       }).join("")
-    : `<tr><td colspan="4" class="empty-row">Keine Daten vorhanden</td></tr>`;
+    : `<tr><td colspan="5" class="empty-row">Keine Daten vorhanden</td></tr>`;
 
   const section = document.createElement("section");
   section.className = "league-card";
@@ -153,6 +154,7 @@ function buildLeagueCard(league) {
           <tr>
             <th class="col-rank">#</th>
             <th class="col-name">Manager</th>
+            <th class="col-wins" title="Gewonnene Spieltage"><span class="nur-breit">Tages</span>siege</th>
             <th class="col-points">Punkte</th>
             <th class="col-value">Teamwert</th>
           </tr>

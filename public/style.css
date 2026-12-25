@@ -228,6 +228,7 @@ body {
 .col-points, .col-value { text-align: right; }
 .standings-table th.col-points,
 .standings-table th.col-value { text-align: right; }
+.standings-table .col-wins { text-align: center; width: 1%; }
 .col-rank { width: 1%; }
 
 .manager-name {
@@ -240,6 +241,12 @@ body {
   font-weight: 800;
   font-size: 1.05rem;
   color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+.wins-val {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 .team-value {
@@ -357,9 +364,10 @@ body {
   .brand-text small { font-size: 0.68rem; }
   .last-updated { font-size: 0.65rem; padding: 5px 10px; }
   .col-value { display: none; }
+  .nur-breit { display: none; }
   .league-titel { font-size: 1.2rem; }
   .league-card-header { padding: 16px 18px 13px; }
-  .standings-table th, .standings-table td { padding: 11px 12px; }
+  .standings-table th, .standings-table td { padding: 11px 8px; }
   .legende { padding: 12px 18px 16px; gap: 7px 14px; }
 }
 

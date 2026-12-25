@@ -60,6 +60,11 @@ HEADERS = {
     "User-Agent": "Kickbase/ios",
 }
 
+# Bundesliga – Fallback, falls eine Liga keinen Wettbewerb ('cpi') mitliefert
+STANDARD_WETTBEWERB = "1"
+# Wert von 'st' bei einem beendeten Spiel
+SPIEL_BEENDET = 2
+
 
 class KickbaseClient:
     def __init__(self):
@@ -125,6 +130,27 @@ class KickbaseClient:
             return {}
         return resp.json()
 
+    def _get_json(self, path: str, params: dict | None = None) -> dict:
+        """GET, das bei jedem Fehler eine requests-Exception wirft."""
+        resp = self.session.get(f"{BASE_URL}{path}", params=params, timeout=30)
+        resp.raise_for_status()
+        return resp.json()
+
+    def get_finished_matchdays(self, competition_id: str) -> list[int]:
+        """Nummern aller Spieltage, deren Spiele sämtlich beendet sind."""
+        data = self._get_json(f"/v4/competitions/{competition_id}/matchdays")
+        return sorted(
+            tag["day"]
+            for tag in data.get("it") or []
+            if tag.get("it") and all(spiel.get("st") == SPIEL_BEENDET for spiel in tag["it"])
+        )
+
+    def get_matchday_points(self, league_id: str, day: int) -> dict[str, int]:
+        """Punkte aller Manager an genau diesem Spieltag (User-ID → Punkte)."""
+        data = self._get_json(f"/v4/leagues/{league_id}/ranking", {"dayNumber": day})
+        # 'mdp' = Matchday Points. 'sp' wären die Saisonpunkte.
+        return {str(m.get("i")): m["mdp"] for m in data.get("us") or [] if m.get("mdp") is not None}
+
 
 # ─── Hilfsfunktionen ─────────────────────────────────────────────────────────
 
@@ -149,6 +175,46 @@ def _league_id(league: dict) -> str:
 
 def _league_name(league: dict) -> str:
     return league.get("n") or league.get("name") or _league_id(league)
+
+
+def spieltagssiege(kb: KickbaseClient, league: dict, ausgeschlossen: set[str]) -> dict[str, int] | None:
+    """
+    Zählt die Spieltagssiege pro User-ID anhand der Punkte je Spieltag.
+
+    Kickbase' eigener Zähler geht beim Zurücksetzen einer Liga verloren, deshalb
+    wird selbst gerechnet. Nur komplett beendete Spieltage zählen; bei
+    Punktgleichstand bekommt jeder Beteiligte den Sieg.
+
+    Gibt None zurück, wenn sich die Siege nicht ermitteln lassen – die Seite
+    zeigt dann "–" statt einer falschen 0.
+    """
+    league_id = _league_id(league)
+    try:
+        tage = kb.get_finished_matchdays(str(league.get("cpi") or STANDARD_WETTBEWERB))
+        punkte_je_tag = {tag: kb.get_matchday_points(league_id, tag) for tag in tage}
+    except (requests.RequestException, KeyError, TypeError, AttributeError) as err:
+        log.warning("  Spieltagssiege für Liga %s nicht ermittelbar: %s", league_id, err)
+        return None
+
+    siege: dict[str, int] = {}
+    ohne_punkte = []
+    for tag, punkte in punkte_je_tag.items():
+        punkte = {uid: p for uid, p in punkte.items() if uid not in ausgeschlossen}
+        # Nur Nullen = an diesem Tag wurde nicht gespielt oder die Daten sind weg
+        if not any(punkte.values()):
+            ohne_punkte.append(tag)
+            continue
+        bestwert = max(punkte.values())
+        for uid, p in punkte.items():
+            if p == bestwert:
+                siege[uid] = siege.get(uid, 0) + 1
+
+    log.info("  Spieltagssiege: %d von %d beendeten Spieltagen ausgewertet",
+             len(tage) - len(ohne_punkte), len(tage))
+    if ohne_punkte:
+        log.warning("  Ohne Punkte (nicht gezählt): Spieltag %s", ", ".join(map(str, ohne_punkte)))
+
+    return siege or None
 
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
@@ -209,6 +275,10 @@ def main():
         if not standings:
             log.warning("Liga %s hat nach dem Ausschluss keine Manager mehr – übersprungen", league_id)
             continue
+
+        siege = spieltagssiege(kb, league, ausgeschlossen)
+        for manager in standings:
+            manager["matchdayWins"] = None if siege is None else siege.get(manager["userId"], 0)
 
         result_leagues.append({
             "id": league_id,
