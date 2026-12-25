@@ -46,7 +46,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url }}
 
     steps:
       - name: Repository auschecken
@@ -80,6 +80,18 @@ jobs:
         with:
           path: public
 
+      # Das Artefakt ist bei GitHub gelegentlich erst nach ein paar Sekunden
+      # sichtbar ("No artifacts named github-pages"), daher ein zweiter Versuch.
       - name: Deployen
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Vor zweitem Versuch warten
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+
+      - name: Deployen (zweiter Versuch)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
