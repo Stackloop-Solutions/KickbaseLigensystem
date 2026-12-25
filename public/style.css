@@ -353,7 +353,7 @@ body {
 }
 
 /* ── Responsive ── */
-@media (max-width: 1000px) {
+@media (max-width: 1023px) {
   .leagues-grid { grid-template-columns: 1fr; gap: 24px; }
 }
 
