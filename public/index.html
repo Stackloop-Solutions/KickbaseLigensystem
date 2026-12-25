@@ -6,6 +6,17 @@
   <title>SG Bega/Humfeld – Kickbase Ligen</title>
   <meta name="description" content="Die Tabellen beider Kickbase-Ligen der SG Bega/Humfeld auf einen Blick" />
   <meta name="theme-color" content="#ce111c" />
+  <meta name="color-scheme" content="light dark" />
+  <!-- Vorschau beim Teilen (WhatsApp & Co.) – braucht absolute Adressen -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="de_DE" />
+  <meta property="og:url" content="https://stackloop-solutions.github.io/KickbaseLigensystem/" />
+  <meta property="og:title" content="SG Bega/Humfeld – Kickbase Ligen" />
+  <meta property="og:description" content="Die Tabellen beider Kickbase-Ligen auf einen Blick" />
+  <meta property="og:image" content="https://stackloop-solutions.github.io/KickbaseLigensystem/vorschau.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="logo.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -19,7 +30,7 @@
           <img src="logo.png" alt="Wappen TuS Bega 09 und TuS Humfeld" />
         </span>
         <span class="brand-text">
-          <strong>SG Bega/Humfeld</strong>
+          <h1>SG Bega/Humfeld</h1>
           <small>Kickbase Ligen</small>
         </span>
       </div>
@@ -38,6 +49,10 @@
       <p id="errorMessage">Ein Fehler ist aufgetreten.</p>
       <button type="button" id="retryButton" class="retry-button">Erneut versuchen</button>
     </div>
+
+    <p id="staleHint" class="stale-hint hidden" role="status">
+      Diese Tabellen sind älter als eine Woche und möglicherweise nicht mehr aktuell.
+    </p>
 
     <!-- Pro Liga eine Tabelle – dynamisch befüllt -->
     <div id="leaguesGrid" class="leagues-grid hidden"></div>

@@ -24,6 +24,10 @@ const LIGEN = [
 // Immer die ersten drei Plätze als Podium hervorheben
 const PODIUM_PLAETZE = 3;
 
+// Aktualisiert wird wöchentlich. Sind die Daten älter, ist etwas ausgefallen
+// und die Seite weist darauf hin.
+const VERALTET_NACH_TAGEN = 8;
+
 // ────────────────────────────────────────────────────────────
 // DOM-REFERENZEN
 // ────────────────────────────────────────────────────────────
@@ -32,6 +36,7 @@ const $error       = document.getElementById("errorState");
 const $errorMsg    = document.getElementById("errorMessage");
 const $grid        = document.getElementById("leaguesGrid");
 const $lastUpdated = document.getElementById("lastUpdated");
+const $staleHint   = document.getElementById("staleHint");
 
 // ────────────────────────────────────────────────────────────
 // HILFSFUNKTIONEN
@@ -41,8 +46,13 @@ function formatMoney(val) {
   if (!val) return "–";
   const m = val / 1_000_000;
   return m >= 1
-    ? `${m.toFixed(1)} Mio.`
-    : `${(val / 1_000).toFixed(0)}K`;
+    ? `${m.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Mio.`
+    : `${Math.round(val / 1_000).toLocaleString("de-DE")} Tsd.`;
+}
+
+/** 16840 → "16.840" */
+function formatPoints(val) {
+  return typeof val === "number" ? val.toLocaleString("de-DE") : "–";
 }
 
 function formatDate(iso) {
@@ -144,9 +154,9 @@ function buildLeagueCard(league, siegeAb) {
         return `
           <tr class="row-${klasse}">
             <td class="col-rank"><span class="rank-badge badge-${klasse}">${m.rank}</span></td>
-            <td class="col-name"><span class="manager-name">${escHtml(m.name)}</span></td>
+            <td class="col-name"><span class="manager-name">${escHtml(m.name)}</span><span class="team-value nur-schmal">${formatMoney(m.teamValue)}</span></td>
             <td class="col-wins"><span class="wins-val">${m.matchdayWins ?? "–"}</span></td>
-            <td class="col-points"><span class="points-val">${m.points ?? "–"}</span></td>
+            <td class="col-points"><span class="points-val">${formatPoints(m.points)}</span></td>
             <td class="col-value"><span class="team-value">${formatMoney(m.teamValue)}</span></td>
           </tr>
         `;
@@ -193,6 +203,9 @@ function render(data) {
 
   const stamp = formatDate(data.generatedAt);
   $lastUpdated.textContent = stamp ? `Stand: ${stamp}` : "";
+
+  const alterInTagen = (Date.now() - new Date(data.generatedAt).getTime()) / 86_400_000;
+  $staleHint.classList.toggle("hidden", !(alterInTagen > VERALTET_NACH_TAGEN));
 
   $loading.classList.add("hidden");
   $error.classList.add("hidden");
