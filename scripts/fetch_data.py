@@ -45,7 +45,7 @@ FILTER_LEAGUE_IDS = [x.strip() for x in _league_ids_env.split(",") if x.strip()]
 # User-IDs – bewusst NICHT global, weil dieselben Accounts in der anderen Liga
 # ganz normal mitspielen.
 AUSGESCHLOSSENE_MANAGER = {
-    # SG Bega/Humfeld II – Christopher und Julian sind hier nur Admins
+    # SG Bega/Humfeld II – zwei Accounts sind hier nur Admins
     "6853982": {"2644886", "3185901"},
 }
 
